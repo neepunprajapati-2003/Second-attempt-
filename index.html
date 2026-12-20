@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0,
+          maximum-scale=1.0, user-scalable=no">
+
+    <title>Neepun AR Portfolio</title>
+
+    <!-- A-Frame Library -->
+
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js">
+    </script>
+
+    <!-- MindAR Library -->
+
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js">
+    </script>
+
+    <!-- User Interface Styling -->
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+
+        /* Top heading */
+
+        #header {
+            position: fixed;
+            top: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(15, 15, 15, 0.85);
+            padding: 12px 24px;
+            border-radius: 30px;
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        /* Bottom control panel */
+
+        #controls {
+            position: fixed;
+            bottom: calc(30px + env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            padding: 8px;
+            width: 92%;
+            max-width: 450px;
+            background: rgba(20, 20, 20, 0.90);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 40px;
+            z-index: 1000;
+            backdrop-filter: blur(12px);
+            overflow-x: auto;
+        }
+
+        /* Model buttons */
+
+        .model-button {
+            flex: 1;
+            padding: 15px 16px;
+            background: transparent;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.25s;
+            white-space: nowrap;
+        }
+
+        /* Selected button */
+
+        .model-button.active {
+            background: #A3FF12;
+            color: #111111;
+        }
+
+        .model-button:active {
+            transform: scale(0.94);
+        }
+
+        /* Status message */
+
+        #status {
+            position: fixed;
+            bottom: calc(115px + env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 13px;
+            z-index: 1000;
+            text-align: center;
+            max-width: 90%;
+            pointer-events: none;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- HEADER -->
+
+    <div id="header">
+        NEEPUN | AR PORTFOLIO
+    </div>
+
+    <!-- STATUS MESSAGE -->
+
+    <div id="status">
+        Initialising AR...
+    </div>
+
+    <!-- MODEL SELECTION BUTTONS -->
+
+    <div id="controls"></div>
+
+
+    <!-- AR SCENE -->
+
+    <a-scene
+
+        mindar-image="
+            imageTargetSrc: ./targets.mind;
+            filterMinCF: 0.0005;
+            filterBeta: 1500;
+            warmupTolerance: 3;
+            missTolerance: 8;
+            maxTrack: 1;
+            uiScanning: no;
+            uiLoading: no;
+        "
+
+        color-space="sRGB"
+
+        renderer="
+            colorManagement: true;
+            antialias: true;
+        "
+
+        vr-mode-ui="enabled: false"
+
+        device-orientation-permission-ui="enabled: false">
+
+        <!-- CAMERA -->
+
+        <a-camera
+            position="0 0 0"
+            look-controls="enabled: false">
+        </a-camera>
+
+
+        <!-- AMBIENT LIGHT -->
+
+        <a-entity
+            light="
+                type: ambient;
+                color: #FFFFFF;
+                intensity: 1.2;
+            ">
+        </a-entity>
+
+
+        <!-- MAIN LIGHT -->
+
+        <a-entity
+            light="
+                type: directional;
+                color: #FFFFFF;
+                intensity: 2;
+            "
+            position="2 4 5">
+        </a-entity>
+
+
+        <!-- FILL LIGHT -->
+
+        <a-entity
+            light="
+                type: directional;
+                color: #E0ECFF;
+                intensity: 0.8;
+            "
+            position="-3 2 2">
+        </a-entity>
+
+
+        <!-- TRACKING MARKER -->
+
+        <a-entity
+            id="anchor"
+            mindar-image-target="targetIndex: 0">
+
+        </a-entity>
+
+    </a-scene>
+
+
+    <!-- JAVASCRIPT -->
+
+    <script>
+
+        // ===================================
+        // MODEL CONFIGURATION
+        // EDIT THIS SECTION FOR YOUR MODELS
+        // ===================================
+
+        const models = [
+
+            {
+                name: "Ring",
+                file: "ring1.glb",
+                size: 1.0,
+                rotation: "90 0 0"
+            },
+
+            {
+                name: "Bike",
+                file: "bike.glb",
+                size: 1.2,
+                rotation: "90 0 0"
+            },
+
+            {
+                name: "ChaiCase",
+                file: "chaicase.glb",
+                size: 1.0,
+                rotation: "90 0 0"
+            }
+
+        ];
+
+
+        // ===================================
+        // GET HTML ELEMENTS
+        // ===================================
+
+        const scene =
+            document.querySelector("a-scene");
+
+        const anchor =
+            document.getElementById("anchor");
+
+        const controls =
+            document.getElementById("controls");
+
+        const statusText =
+            document.getElementById("status");
+
+
+        // ===================================
+        // VARIABLES
+        // ===================================
+
+        let currentModel = null;
+
+        let markerDetected = false;
+
+        let arReady = false;
+
+        let arFailed = false;
+
+        let modelMessage = "";
+
+        const modelCache = new Map();
+
+
+        // ===================================
+        // UPDATE STATUS MESSAGE
+        // ===================================
+
+        function updateStatus() {
+
+            if (arFailed) {
+
+                statusText.textContent =
+                    "AR failed. Check camera permission and targets.mind";
+
+            }
+
+            else if (modelMessage) {
+
+                statusText.textContent = modelMessage;
+
+            }
+
+            else if (!arReady) {
+
+                statusText.textContent =
+                    "Starting camera...";
+
+            }
+
+            else if (markerDetected) {
+
+                statusText.textContent =
+                    currentModel.name + " | Tracking";
+
+            }
+
+            else {
+
+                statusText.textContent =
+                    "Point camera at the marker";
+
+            }
+
+        }
+
+
+        // ===================================
+        // AR CAMERA EVENTS
+        // ===================================
+
+        scene.addEventListener("arReady", function () {
+
+            arReady = true;
+
+            updateStatus();
+
+        });
+
+
+        scene.addEventListener("arError", function () {
+
+            arFailed = true;
+
+            updateStatus();
+
+        });
+
+
+        // ===================================
+        // MARKER DETECTION EVENTS
+        // ===================================
+
+        anchor.addEventListener("targetFound", function () {
+
+            markerDetected = true;
+
+            updateStatus();
+
+        });
+
+
+        anchor.addEventListener("targetLost", function () {
+
+            markerDetected = false;
+
+            updateStatus();
+
+        });
+
+
+        // ===================================
+        // AUTOMATIC MODEL SIZING
+        // ===================================
+
+        function fitModel(entity, mesh, config) {
+
+            const group = new THREE.Group();
+
+            const rotation = config.rotation
+                .split(" ")
+                .map(Number);
+
+            group.rotation.set(
+
+                THREE.MathUtils.degToRad(rotation[0]),
+
+                THREE.MathUtils.degToRad(rotation[1]),
+
+                THREE.MathUtils.degToRad(rotation[2])
+
+            );
+
+            const copy = mesh.clone();
+
+            group.add(copy);
+
+            const box =
+                new THREE.Box3().setFromObject(group);
+
+            const dimensions =
+                box.getSize(new THREE.Vector3());
+
+            const center =
+                box.getCenter(new THREE.Vector3());
+
+            const maxDimension = Math.max(
+
+                dimensions.x,
+
+                dimensions.y,
+
+                dimensions.z
+
+            );
+
+            if (
+                !Number.isFinite(maxDimension) ||
+                maxDimension <= 0
+            ) {
+
+                return false;
+
+            }
+
+            const scale = config.size / maxDimension;
+
+            entity.setAttribute(
+                "rotation",
+                config.rotation
+            );
+
+            entity.object3D.scale.setScalar(scale);
+
+            entity.object3D.position.set(
+
+                -center.x * scale,
+
+                -center.y * scale,
+
+                -box.min.z * scale
+
+            );
+
+            return true;
+
+        }
+
+
+        // ===================================
+        // CHANGE MODEL FUNCTION
+        // ===================================
+
+        function changeModel(index) {
+
+            const config = models[index];
+
+            currentModel = config;
+
+
+            // Update active button
+
+            const buttons =
+                document.querySelectorAll(".model-button");
+
+            buttons.forEach(function (button, i) {
+
+                button.classList.toggle(
+                    "active",
+                    i === index
+                );
+
+                button.setAttribute(
+                    "aria-pressed",
+                    String(i === index)
+                );
+
+            });
+
+
+            // Hide all previously loaded models
+
+            modelCache.forEach(function (entity) {
+
+                entity.setAttribute("visible", false);
+
+            });
+
+
+            // Check if model is already loaded
+
+            if (modelCache.has(index)) {
+
+                const existingModel =
+                    modelCache.get(index);
+
+                existingModel.setAttribute(
+                    "visible",
+                    true
+                );
+
+                modelMessage =
+                    existingModel.dataset.loaded
+                    ? ""
+                    : "Loading " + config.name + "...";
+
+                updateStatus();
+
+                return;
+
+            }
+
+
+            // Show loading message
+
+            modelMessage =
+                "Loading " + config.name + "...";
+
+            updateStatus();
+
+
+            // Create new model entity
+
+            const entity =
+                document.createElement("a-entity");
+
+            modelCache.set(index, entity);
+
+
+            // Loading error handler
+
+            function modelError() {
+
+                modelCache.delete(index);
+
+                entity.remove();
+
+                if (currentModel === config) {
+
+                    modelMessage =
+                        "Cannot load " +
+                        config.file +
+                        ". Tap button to retry.";
+
+                    updateStatus();
+
+                }
+
+            }
+
+
+            entity.addEventListener(
+
+                "model-error",
+
+                modelError,
+
+                { once: true }
+
+            );
+
+
+            // Model successfully loaded
+
+            entity.addEventListener(
+
+                "model-loaded",
+
+                function (event) {
+
+                    const mesh = event.detail.model;
+
+                    const success = fitModel(
+                        entity,
+                        mesh,
+                        config
+                    );
+
+                    if (!success) {
+
+                        modelError();
+
+                        return;
+
+                    }
+
+                    entity.dataset.loaded = "true";
+
+                    entity.setAttribute(
+
+                        "visible",
+
+                        currentModel === config
+
+                    );
+
+                    if (currentModel === config) {
+
+                        modelMessage = "";
+
+                        updateStatus();
+
+                    }
+
+                },
+
+                { once: true }
+
+            );
+
+
+            // Load GLB file
+
+            entity.setAttribute(
+
+                "gltf-model",
+
+                "url(./" + config.file + ")"
+
+            );
+
+
+            // Attach model to marker
+
+            anchor.appendChild(entity);
+
+        }
+
+
+        // ===================================
+        // CREATE MODEL BUTTONS
+        // ===================================
+
+        function createButtons() {
+
+            models.forEach(function (model, index) {
+
+                const button =
+                    document.createElement("button");
+
+                button.className = "model-button";
+
+                button.textContent = model.name;
+
+                button.addEventListener(
+
+                    "click",
+
+                    function () {
+
+                        changeModel(index);
+
+                    }
+
+                );
+
+                controls.appendChild(button);
+
+            });
+
+        }
+
+
+        // ===================================
+        // INITIALISE APPLICATION
+        // ===================================
+
+        function initialiseAR() {
+
+            createButtons();
+
+            changeModel(0);
+
+        }
+
+
+        if (
+            !window.AFRAME ||
+            !AFRAME.components["mindar-image"]
+        ) {
+
+            statusText.textContent =
+                "AR libraries failed to load. Check internet.";
+
+        }
+
+        else if (scene.hasLoaded) {
+
+            initialiseAR();
+
+        }
+
+        else {
+
+            scene.addEventListener(
+
+                "loaded",
+
+                initialiseAR,
+
+                { once: true }
+
+            );
+
+        }
+
+    </script>
+
+</body>
+
+</html>
